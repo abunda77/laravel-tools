@@ -1,12 +1,57 @@
 <?php
 
 use App\Services\QrCodeTemporaryFileService;
+use App\Support\Downloader\DownloaderAccess;
+use Illuminate\Contracts\View\View as ViewContract;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Livewire\Volt\Volt;
 
 Route::view('/', 'home.index');
+
+// Halaman unduh publik (/unduh) — dilindungi satu password sederhana, di luar login admin.
+Route::get('unduh/kunci', function (Request $request, DownloaderAccess $access): ViewContract|RedirectResponse {
+    abort_unless($access->passwordConfigured(), 404);
+
+    if ($access->isUnlocked($request)) {
+        return redirect()->route('downloader.public');
+    }
+
+    return view('downloader.gate');
+})->name('downloader.gate');
+
+Route::post('unduh/kunci', function (Request $request, DownloaderAccess $access): RedirectResponse {
+    abort_unless($access->passwordConfigured(), 404);
+
+    $throttleKey = 'downloader-gate:'.$request->ip();
+
+    if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+        return back()->withErrors([
+            'password' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($throttleKey).' detik.',
+        ]);
+    }
+
+    $password = (string) $request->input('password', '');
+
+    if ($password === '' || ! $access->passwordMatches($password)) {
+        RateLimiter::hit($throttleKey, 60);
+
+        return back()->withErrors(['password' => 'Password salah.']);
+    }
+
+    RateLimiter::clear($throttleKey);
+    $access->unlock($request);
+
+    return redirect()->route('downloader.public');
+})->name('downloader.gate.submit');
+
+Route::middleware('downloader.unlock')->group(function (): void {
+    Route::view('unduh', 'downloader.public')->name('downloader.public');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
