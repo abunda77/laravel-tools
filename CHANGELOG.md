@@ -10,6 +10,13 @@ dan proyek ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ## [Unreleased]
 
 ### Added
+- Operations: **Info System** (menu **Operations -> Info System**) — halaman monitoring server read-only dengan tab Ringkasan, Sistem Operasi, PHP, Modul PHP, Composer, dan Runtime & Infra. Komponen `app/Livewire/Operations/InfoSystem.php` + probe `app/Support/SystemInfo.php`, tombol Refresh (bersihkan cache probe) dan toggle auto refresh 30 detik; referensi portabel di `INFO_SYSTEM_PAGE.md`
+- Internet: **World Clock** (menu **Modules -> Internet -> World Clock**) — waktu real-time 25 kota / 5 region (diurutkan berdasarkan offset GMT), waktu server & Jakarta, plus time converter dari Jakarta ke timezone lain. Update per detik di browser memakai `Intl` API tanpa dependency eksternal (`app/Livewire/Internet/WorldClock.php`)
+- Image AI: **Generate Image Z** (menu **Modules -> Image AI -> Generate Image Z**) — generate gambar memakai Z-Image API (`https://api.kie.ai`, model `z-image`) dengan API key `kieai_provider`. Service `app/Services/ImageAi/ZImageService.php` + komponen `app/Livewire/ImageAi/GenerateImageZ.php`; opsi `prompt`, `aspectRatio` (1:1, 4:3, 3:4, 16:9, 9:16), `nsfwChecker`; tersedia tanpa gate `FREEPIK_ENABLED`
+- Downloader publik: halaman `/unduh` di luar login admin (`downloader.public`) dengan kunci password sederhana — route `/unduh/kunci`, `App\Support\Downloader\DownloaderAccess` (session + cookie terenkripsi `downloader_unlock`, durasi `PUBLIC_DOWNLOADER_REMEMBER_DAYS`), middleware `EnsureDownloaderUnlocked`, dan rate limit 5 percobaan password/menit per IP. Route otomatis 404 kalau `PUBLIC_DOWNLOADER_PASSWORD` kosong
+- Downloader publik: komponen `app/Livewire/Downloader/PublicDownloader.php` — satu input link dengan deteksi provider otomatis (`App\Support\Downloader\DownloaderProviderDetector`: Instagram, TikTok, Facebook, YouTube Shorts, YouTube MP4) atau pilih manual, rate limit 20 unduhan/menit per IP
+- Downloader publik: dukungan **PWA** — manifest `GET /unduh/manifest.webmanifest` (`App\Support\Downloader\DownloaderManifest`), service worker `GET /unduh/service-worker.js` (precache manifest + ikon, halaman offline), layout `downloader-layout`, dan ikon di `public/icons/` (`downloader-192.png`, `downloader-512.png`, `downloader-maskable-512.png`, `apple-touch-icon.png`)
+- Authentication: REST API `v1` (`/api/v1/auth/*`) — token Sanctum kini punya masa berlaku dari env `SANCTUM_TOKEN_EXPIRATION` (default 7 hari / `10080` menit), dan `device_name` dibatasi maksimal 255 karakter
 - Authentication: HTTP Basic Authentication untuk endpoint dokumentasi API (`/docs/api`) dengan konfigurasi environment `DOCS_BASIC_AUTH_USERNAME` dan `DOCS_BASIC_AUTH_PASSWORD` (middleware `DocsBasicAuth`, config `docs.basic_auth`, Gate `viewApiDocs`, dokumentasi di `docs/api-docs-authentication.md`)
 - Authentication: REST API `v1` (`/api/v1/auth/*`) menggunakan Laravel Sanctum Personal Access Token — login, logout, logout-all (hapus semua token), me (info user), tokens (daftar token aktif), revoke-token (hapus token tertentu)
 - Bookmark (menu **Modules -> Internet -> Bookmark**): simpan tautan dengan link preview otomatis (title, Open Graph image, deskripsi via `BookmarkPreviewService`), kategori dinamis, pencarian & filter, dan soft delete
@@ -28,6 +35,8 @@ dan proyek ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - ChatBot: provider **OpenRouter** (`openrouter`) — ditambahkan di `LlmModelManager`, `LlmCredentialResolver` (key dari `api_keys` name `openrouter`, fallback `OPENROUTER_API_KEY`), dan `ChatResponder` (mapping ke `Lab::OpenRouter`), dengan 2 model awal di `LlmModelSeeder`
 
 ### Changed
+- Dependency: pemutakhiran `composer.lock` dan `package-lock.json` (28/11, 05/12, 18/12/2026)
+- Provider: base URL provider Ferdev dipusatkan di `App\Support\Providers\FerdevProvider::baseUrl()` (env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`, default `https://api.ferdev.me`) dan dipakai oleh `DownloaderService`, `Image2PromptService`, `WhoisService`, `CekResiService`, serta seluruh service Search (Tokopedia, Unsplash, Google Image, TikTok Video, Anime Quotes, Youtube) — sebelumnya URL ditulis langsung di tiap service (`https://api.ferdev.my.id`)
 - ChatBot: dropdown provider pada form chat kini dibangun dinamis dari `llm_models` yang `is_active` (bukan daftar hardcoded), validasi `provider` memakai `Rule::in()`, dan `mount()` memvalidasi provider terpilih agar tidak jatuh ke provider yang tidak punya model aktif
 - Bookmark: dokumentasi lengkap di `BOOKMARK.md` (fitur, struktur database, endpoint API `v1`, format response, error handling, contoh integrasi cURL/JS/Dart/Kotlin/PHP)
 - Downloader: workbench `mount()` menerima `selectedProvider` opsional agar halaman ytshorts bisa pre-select provider
@@ -35,9 +44,11 @@ dan proyek ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Downloader: validation rule `selectedProvider` ditambah `ytmp4`; provider `ytmp4` ditambah ke `DownloaderService::PROVIDERS` (endpoint `/downloader/ytmp4`)
 - Update README — dokumentasi fitur Downloader (Instagram, TikTok, Facebook, YouTube Shorts, YouTube MP4)
 - Update README — dokumentasi fitur Gold Price dan provider ChatBot OpenRouter
+- Update README — dokumentasi Info System, World Clock, Bookmark, Generate Image Z, halaman unduh publik `/unduh` (password gate + PWA), REST API `v1` + dokumentasi API, Login Throttle, konfigurasi `.env` baru, serta pembaruan base URL provider Ferdev ke `https://api.ferdev.me`
 - Update CLAUDE.md
 
 ### Fixed
+- Authentication: proteksi brute-force login (`App\Services\Auth\LoginThrottle`) dipakai bersama oleh login web (`/login`) dan login API (`/api/v1/auth/login`) dengan tiga kunci sekaligus (`email+IP` 5, `email` 10, `IP` 30 percobaan per 60 detik) sehingga tidak bisa dilewati dengan memalsukan `X-Forwarded-For`. Kunci di-hash, hitungan dibersihkan saat login berhasil, dan konfigurasinya lewat env `LOGIN_THROTTLE_EMAIL_IP`, `LOGIN_THROTTLE_EMAIL`, `LOGIN_THROTTLE_IP`, `LOGIN_THROTTLE_DECAY_SECONDS` (`config/tools.php` -> `login_throttle`)
 - ChatBot: kegagalan web search Perplexity tidak lagi membatalkan seluruh request chat — error di-`report()` dan user mendapat pesan status, lalu percakapan lanjut tanpa source context
 - ChatBot: provider aktif yang tersimpan di state tidak lagi menyisakan provider tanpa model (mis. `perplexity` tanpa model aktif) yang membuat pengiriman pesan gagal; provider otomatis di-reset ke provider aktif pertama
 

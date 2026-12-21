@@ -22,7 +22,8 @@ Pendekatan utama adalah **config-driven modules**, sehingga menu dan submenu API
 |---|---|
 | Framework | Laravel 13 (PHP ^8.3) |
 | Reactive UI | Livewire 3 + Volt |
-| Auth | Laravel Breeze |
+| Auth | Laravel Breeze (web) + Laravel Sanctum (REST API Personal Access Token) |
+| Dokumentasi API | dedoc/scramble (`/docs/api`, dilindungi HTTP Basic Auth) |
 | Frontend | Tailwind CSS + Alpine.js |
 | Queue | Database queue (upgrade ke Redis/Horizon bila perlu) |
 | HTTP Client | Laravel Http Facade (berbasis Guzzle) |
@@ -38,7 +39,8 @@ Pendekatan utama adalah **config-driven modules**, sehingga menu dan submenu API
 
 - Dokumentasi lokal: folder [`docs/`](./docs)
 - Dokumentasi online: [https://api.ferdev.my.id/docs](https://api.ferdev.my.id/docs)
-- Base URL: `https://api.ferdev.my.id`
+- Base URL: `https://api.ferdev.me` (env `TOOLS_PROVIDER_BASE_URL`, default `https://api.ferdev.me`)
+- Base URL diambil lewat helper `App\Support\Providers\FerdevProvider::baseUrl()` (`config('services.ferdev.base_url')`), dipakai bersama oleh seluruh service yang memakai API key `downloader_provider`
 - Semua endpoint menggunakan method `GET` dan membutuhkan `apikey`
 - Exchange Rate API docs: [https://docs.api.co.id/products/exchange-rate/](https://docs.api.co.id/products/exchange-rate/)
 - Exchange Rate endpoint base URL: `https://use.api.co.id`
@@ -92,6 +94,8 @@ app/
       SubdomainLookup.php
     ApifyScraper/
       GmapsScraper.php
+    Downloader/
+      PublicDownloader.php      (halaman unduh publik /unduh)
     ExternalApi/
       DownloaderWorkbench.php
     Forms/
@@ -101,14 +105,19 @@ app/
       Index.php
       VideoGeneration.php
     ImageAi/
+      GenerateImageZ.php        (Z-Image via kie.ai)
       ImageToPrompt.php
       ImprovePrompt.php
     Internet/
+      BookmarkIndex.php
       CurrencyExchangeRate.php
+      GoldPrice.php
       ProxyValidate.php
       Whois.php
+      WorldClock.php
     Operations/
       ApiKeyBackupManager.php
+      InfoSystem.php
     Search/
       AnimeQuoteSearch.php
       FreepikImage.php
@@ -132,9 +141,18 @@ app/
       WilayahApi.php
     Workspace/
       ChatBot.php
+  Http/
+    Controllers/
+      Api/V1/AuthController.php
+      Api/V1/BookmarkController.php
+    Middleware/
+      DocsBasicAuth.php             (HTTP Basic Auth untuk /docs/api)
+      EnsureDownloaderUnlocked.php  (gate halaman /unduh)
   Models/
     ApiKey.php
     AppSetting.php
+    Bookmark.php
+    BookmarkCategory.php
     ChatAttachment.php
     ChatCitation.php
     ChatMessage.php
@@ -162,6 +180,8 @@ app/
       ApiKeyBackupService.php
     Apify/
       GmapsScraperService.php
+    Auth/
+      LoginThrottle.php             (anti brute force login web + API)
     ExternalApi/
       DownloaderService.php
     Freepik/
@@ -172,8 +192,12 @@ app/
     ImageAi/
       FreeimageHostService.php
       Image2PromptService.php
+      ZImageService.php              (kie.ai, key `kieai_provider`)
     Internet/
+      BookmarkPreviewService.php
+      BookmarkService.php
       CurrencyExchangeRateService.php
+      GoldPriceService.php
       HolidayService.php
       ProxyValidateService.php
       WhoisService.php
@@ -192,9 +216,16 @@ app/
       SendWhatsappService.php
       WilayahApiService.php
   Support/
+    Downloader/
+      DownloaderAccess.php           (password + cookie perangkat /unduh)
+      DownloaderManifest.php         (manifest PWA /unduh)
+      DownloaderProviderDetector.php  (deteksi provider dari URL)
+    Providers/
+      FerdevProvider.php              (base URL provider Ferdev)
     Registries/
     Settings/
       SystemSettings.php
+    SystemInfo.php                    (probe server untuk Info System)
 config/
   ai.php
   tools.php
@@ -202,14 +233,24 @@ database/
   migrations/
   seeders/
 docs/
+  api-docs-authentication.md
   table.md
   table (1-5).md
   file.md
+public/
+  icons/                          (ikon PWA halaman unduh)
 resources/
   views/
+    downloader/
+      gate.blade.php              (form password /unduh)
+      public.blade.php
+      service-worker.blade.php
     tools/
       character-sheet.blade.php  (view-only, no Livewire component)
       split-cash.blade.php       (view-only, Alpine.js logic)
+routes/
+  api.php                         (REST API v1: auth + bookmark)
+  web.php                         (halaman admin + /unduh)
 ```
 
 ---
@@ -222,7 +263,8 @@ Workspace
 |-- ChatBot
 |-- Downloader
 |   |-- Overview
-|   `-- Download Youtube Short
+|   |-- Download Youtube Short
+|   `-- Download Youtube MP4
 `-- Custom Scripts
 
 Modules
@@ -247,10 +289,11 @@ Modules
 |   |-- Wilayah API
 |   |-- Kirim WA / Send Whatsapp
 |   `-- QR Code
-|-- Image AI (jika FREEPIK_ENABLED=true)
-|   |-- Generation Image
+|-- Image AI
+|   |-- Generate Image Z
+|   |-- Generation Image (jika FREEPIK_ENABLED=true)
 |   |-- Image2Prompt
-|   `-- Improve Prompt
+|   `-- Improve Prompt (jika FREEPIK_ENABLED=true)
 |-- Video AI (jika FREEPIK_ENABLED=true)
 |   `-- Generation Video
 |-- Internet
@@ -258,6 +301,8 @@ Modules
 |   |-- Kurs Mata Uang
 |   |-- Proxy Validate
 |   |-- Whois
+|   |-- Bookmark
+|   |-- World Clock
 |   `-- Gold Price
 |-- ApiFreaks Tools
 |   |-- Overview
@@ -274,24 +319,31 @@ Modules
     `-- GMaps 1.0
 
 Operations
+|-- Execution History
 |-- Backup Data ApiKey
+|-- Info System
+|-- API Docs
 |-- Settings
 |   |-- API Keys
 |   |-- LLM Models
 |   `-- General Settings
 `-- Profile
+
+Halaman publik (di luar login admin): `/unduh` — Downloader publik berpassword.
 ```
 
 ---
 
 Ringkasan sidebar saat ini:
 - `Workspace`: `Dashboard`, `ChatBot`, `Downloader`, `Custom Scripts`
-- `Modules`: `Search`, `Tools`, `Image AI`*, `Video AI`*, `Internet`, `ApiFreaks Tools`, `Apify Scraper`
-- `Operations`: `Backup Data ApiKey`, `Settings` (`API Keys`, `LLM Models`, `General Settings`), `Profile`
+- `Modules`: `Search`, `Tools`, `Image AI`, `Video AI`*, `Internet`, `ApiFreaks Tools`, `Apify Scraper`
+- `Operations`: `Execution History` (planned), `Backup Data ApiKey`, `Info System`, `API Docs`, `Settings` (`API Keys`, `LLM Models`, `General Settings`), `Profile`
 
 Catatan:
-- Integrasi Freepik dimatikan secara default dengan `FREEPIK_ENABLED=false`, sehingga menu `Freepik Image`, `Image AI`, dan `Video AI` tidak tampil di dashboard.
+- Integrasi Freepik dimatikan secara default dengan `FREEPIK_ENABLED=false`, sehingga menu `Freepik Image`, `Generation Image`, `Improve Prompt`, dan `Video AI` tidak tampil di dashboard.
 - Menu bertanda `*` hanya tampil jika `FREEPIK_ENABLED=true`.
+- `Generate Image Z` dan `Image2Prompt` pada modul Image AI **tidak** terpengaruh gate Freepik (keduanya memakai provider sendiri).
+- `Halaman /unduh` berada di luar area admin: hanya aktif jika `PUBLIC_DOWNLOADER_PASSWORD` diisi, dan dilindungi password + cookie perangkat.
 - `Custom Scripts` (Workspace) dan `Execution History` (Operations) tercatat di sidebar namun belum terimplementasi (masih planned, lihat Roadmap).
 - Submenu `Settings` mencakup `API Keys` (`ApiKeyManager`), `LLM Models` (`LlmModelManager`), dan `General Settings` (`GeneralSettings`).
 
@@ -327,6 +379,8 @@ Catatan modul Internet:
 - `Kurs Mata Uang`
 - `Proxy Validate`
 - `Whois`
+- `Bookmark`
+- `World Clock`
 - `Gold Price`
 
 ---
@@ -354,8 +408,9 @@ Catatan modul Video AI:
 - `Generation Video` *(hanya tampil jika `FREEPIK_ENABLED=true`)*
 
 Catatan modul Image AI:
+- `Generate Image Z` — Z-Image API (kie.ai), tersedia tanpa gate Freepik
 - `Generation Image` *(hanya tampil jika `FREEPIK_ENABLED=true`)*
-- `Image2Prompt` *(hanya tampil jika `FREEPIK_ENABLED=true`)*
+- `Image2Prompt`
 - `Improve Prompt` *(hanya tampil jika `FREEPIK_ENABLED=true`)*
 
 ---
@@ -402,16 +457,41 @@ Model LLM dikelola di tabel `llm_models` dengan field:
 Menu **Workspace -> Downloader** menyediakan satu workbench untuk mengunduh konten media (video) dari beberapa provider dalam satu antarmuka.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Semua endpoint memakai method `GET` dengan parameter query `link` dan `apikey`.
 - Provider yang didukung:
   - **Instagram Downloader** — endpoint `/downloader/instagram`.
   - **TikTok Downloader** — endpoint `/downloader/tiktok`.
   - **Facebook Downloader** — endpoint `/downloader/facebook`.
   - **YouTube Shorts Downloader** — endpoint `/downloader/ytshorts`.
+  - **YouTube MP4 Downloader** — endpoint `/downloader/ytmp4`.
 - Tombol download otomatis muncul sesuai key URL video yang tersedia di payload (mis. `hd`, `sd`, `dlink`, `play`, `download`).
 - API key bersifat fleksibel: bisa memakai saved setting dari halaman Settings atau override manual langsung di form.
 - Halaman **Download Youtube Short** (`external-api/ytshorts`) me-render workbench yang sama dengan provider otomatis ter-select ke `ytshorts`.
+- Halaman **Download Youtube MP4** (`external-api/ytmp4`) me-render workbench yang sama dengan provider otomatis ter-select ke `ytmp4`.
+
+---
+
+## Fitur Halaman Unduh Publik (`/unduh`)
+
+Halaman unduh khusus pengguna luar, **di luar login admin**, dengan satu input link dan deteksi provider otomatis.
+
+- Route publik: `/unduh` (`downloader.public`), form password `/unduh/kunci` (`downloader.gate`).
+- Hanya aktif kalau `PUBLIC_DOWNLOADER_PASSWORD` diisi — kalau kosong, seluruh route `/unduh/*` mengembalikan 404.
+- Gate password sederhana (`App\Support\Downloader\DownloaderAccess`):
+  - Password dibaca dari `config('tools.public_downloader.password')`.
+  - Perangkat yang berhasil unlock diingat lewat session + cookie terenkripsi `downloader_unlock` selama `PUBLIC_DOWNLOADER_REMEMBER_DAYS` hari (default 30).
+  - Token cookie adalah HMAC dari `APP_KEY`, jadi otomatis tidak berlaku kalau `APP_KEY` berganti.
+  - Submit password dibatasi 5 percobaan per menit per IP (`RateLimiter`).
+- Middleware `downloader.unlock` (`EnsureDownloaderUnlocked`) menjaga halaman `/unduh`.
+- Komponen Livewire `App\Livewire\Downloader\PublicDownloader`:
+  - Satu input link; provider ditebak otomatis lewat `DownloaderProviderDetector` (Instagram, TikTok, Facebook, YouTube Shorts, YouTube MP4), atau dipilih manual.
+  - Eksekusi unduhan dibatasi 20 request per menit per IP.
+  - Tombol download muncul dari key URL video pada payload yang sama dengan workbench admin.
+- **PWA**: halaman `/unduh` bisa di-install ke home screen HP.
+  - Manifest: `GET /unduh/manifest.webmanifest` (`DownloaderManifest`, scope `/unduh`).
+  - Service worker: `GET /unduh/service-worker.js` (header `Service-Worker-Allowed: /unduh`, precache manifest + ikon, halaman offline "Tanpa koneksi").
+  - Ikon: `public/icons/downloader-192.png`, `downloader-512.png`, `downloader-maskable-512.png`, `apple-touch-icon.png`.
 
 ---
 
@@ -468,7 +548,7 @@ Menu **Modules -> Tools -> Calculator PVC** menyediakan workbench untuk menghitu
 Menu **Modules -> Search -> Quotes Anime** menyediakan workbench untuk menampilkan kutipan anime acak dari API publik.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/random/anime-quotes`.
 - Tidak memerlukan parameter query; setiap request mengembalikan satu kutipan acak.
 - Hasil menampilkan: `quote`, `character` (nama karakter), `anime` (judul anime), dan `url` (sumber kutipan).
@@ -495,14 +575,30 @@ Saat diaktifkan, menu **Modules -> Image AI -> Generation Image** menyediakan wo
 
 ---
 
+## Fitur Generate Image Z
+
+Menu **Modules -> Image AI -> Generate Image Z** menyediakan workbench generate gambar memakai **Z-Image API** (kie.ai). Halaman ini **tidak** terpengaruh gate Freepik.
+
+- Service: `App\Services\ImageAi\ZImageService`.
+- API key dari tabel `api_keys` dengan identifier `kieai_provider`.
+- Base URL `https://api.kie.ai`; endpoint create task `POST /api/v1/jobs/createTask`, cek status `GET /api/v1/jobs/recordInfo`.
+- Parameter utama:
+  - `prompt` (3–1000 karakter),
+  - `aspectRatio`: `1:1`, `4:3`, `3:4`, `16:9`, `9:16`,
+  - `nsfwChecker` (boolean).
+- Setelah submit, `task_id` disimpan lalu status di-polling sampai selesai; URL hasil gambar ditampilkan di halaman.
+- Route: `image-ai.generate-image-z` (`/image-ai/generate-image-z`).
+
+---
+
 ## Fitur Image2Prompt
 
-Integrasi ini saat ini **dinonaktifkan secara default** dan hanya muncul jika `FREEPIK_ENABLED=true`.
+Menu **Modules -> Image AI -> Image2Prompt** menyediakan workbench untuk menghasilkan deskripsi prompt dari sebuah gambar. Halaman ini **tidak** terpengaruh gate Freepik.
 
-Saat diaktifkan, menu **Modules -> Image AI -> Image2Prompt** menyediakan workbench untuk menghasilkan deskripsi prompt dari sebuah gambar menggunakan Freepik API.
+- Service: `App\Services\ImageAi\Image2PromptService` memakai API key `downloader_provider` ke endpoint `/tools/img2prompt` (base URL `FerdevProvider`).
 
 - Input: `image URL` atau `upload file gambar` (maks 5 MB, format jpg, jpeg, png, webp).
-- Opsi `webhook URL` untuk callback notifikasi task selesai.
+- Opsi `webhook URL` untuk callback notifikasi task selesai (opsional).
 - Setelah submit, sistem menyimpan `task_id` dan melakukan polling status task.
 - Hasil berupa array `generated` yang berisi deskripsi prompt berbasis gambar yang dianalisis.
 - Status task: `CREATED`, `PROCESSING`, `COMPLETED`, `FAILED`, `ERROR`.
@@ -531,7 +627,7 @@ Saat diaktifkan, menu **Modules -> Image AI -> Improve Prompt** menyediakan work
 Menu **Modules -> Search -> Tokopedia** menyediakan workbench untuk mencari produk Tokopedia.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/search/tokopedia`.
 - Parameter query utama adalah `query`, contoh `itel city 100`.
 - Hasil mengambil data dari array `data` dan menampilkan informasi `id`, `name`, `price`, `price_number`, `shop.name`, `shop.city`, `url`, dan `thumbnail`.
@@ -545,7 +641,7 @@ Menu **Modules -> Search -> Tokopedia** menyediakan workbench untuk mencari prod
 Menu **Modules -> Search -> Unsplash** menyediakan workbench untuk mencari gambar dari Unsplash.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/search/unsplash`.
 - Parameter query utama adalah `query`, contoh `river in the mount`.
 - Hasil mengambil data dari array `result` dan menampilkan `title`, `download`, dan `preview`.
@@ -574,7 +670,7 @@ Saat diaktifkan, menu **Modules -> Search -> Freepik Image** menyediakan workben
 Menu **Modules -> Search -> Google Image** menyediakan workbench untuk mencari gambar dari Google Image.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/search/gimage`.
 - Parameter query utama adalah `query`, contoh `burung perkutut`.
 - Hasil mengambil data dari array `result` dan menampilkan `title`, `url`, dan `image`.
@@ -587,7 +683,7 @@ Menu **Modules -> Search -> Google Image** menyediakan workbench untuk mencari g
 Menu **Modules -> Search -> TikTok Video** menyediakan workbench untuk mencari konten video TikTok.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/search/tiktok`.
 - Parameter query utama adalah `query`, contoh `pargoy`.
 - Hasil mengambil data dari array `result`, yang berisi daftar URL video `.mp4`.
@@ -601,7 +697,7 @@ Menu **Modules -> Search -> TikTok Video** menyediakan workbench untuk mencari k
 Menu **Modules -> Search -> Youtube** menyediakan workbench untuk mencari video Youtube.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/search/youtube`.
 - Parameter query utama adalah `query`, contoh `cara mengecat dinding`.
 - Hasil mengambil data dari array `result` dan menampilkan `title`, `duration`, `views`, `url`, `thumbnail`, `uploadDate`, dan `author`.
@@ -643,7 +739,7 @@ Menu **Modules -> Search -> Youtube Channel** menyediakan workbench untuk meliha
 Menu **Modules -> Tools -> Cek Resi** menyediakan workbench untuk melacak paket berdasarkan nomor resi dan ekspedisi.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/tools/cekresi`.
 - Parameter query utama adalah `resi` dan `ekspedisi`, contoh `SPXID054330680586` dan `shopee-express`.
 - Hasil menampilkan data dari key `data`: resi, ekspedisi, kode ekspedisi, status, tanggal kirim, customer service, posisi terakhir, share link, dan history pengiriman.
@@ -781,7 +877,7 @@ Catatan:
 Menu **Modules -> Internet -> Whois** menyediakan workbench untuk melihat informasi registrasi domain.
 
 - Menggunakan API key tersimpan di tabel `api_keys` dengan identifier `downloader_provider`.
-- Base URL yang dipakai adalah `https://api.ferdev.my.id`.
+- Base URL yang dipakai adalah `https://api.ferdev.me` (dapat diubah via env `TOOLS_PROVIDER_BASE_URL` / `config('services.ferdev.base_url')`).
 - Endpoint yang dipanggil adalah `/internet/whois`.
 - Parameter query utama adalah `domain`, contoh `produkmastah.com`.
 - Hasil menampilkan `data.domain` dan `data.result`.
@@ -803,6 +899,30 @@ Menu **Modules -> Internet -> Gold Price** menampilkan harga komoditi emas (XAU)
 - Tabel pergerakan memuat kolom Tanggal, Harga/gram 24k (USD), Harga/gram 24k (IDR), Perubahan (IDR), dan Perubahan (%).
 - Tanggal tanpa data (akhir pekan / libur pasar) dilewati, sehingga baris tabel bisa kurang dari 7.
 - Hasil di-cache 1 jam karena 7 hari = 7 request ke goldapi.io (menjaga kuota API free tier).
+
+---
+
+## Fitur Bookmark
+
+Menu **Modules -> Internet -> Bookmark** menyimpan tautan beserta link preview otomatis, dengan kategori dinamis dan API untuk aplikasi lain.
+
+- Simpan tautan dengan preview otomatis (title, gambar Open Graph, deskripsi, favicon, domain) via `App\Services\Internet\BookmarkPreviewService`.
+- Kategori bookmark dinamis (nama, slug, warna, urutan) — bisa dibuat/dihapus dari UI.
+- Pencarian, filter kategori, dan **soft delete**.
+- Logika bisnis di `App\Services\Internet\BookmarkService`; komponen `App\Livewire\Internet\BookmarkIndex`.
+- REST API `v1` tersedia untuk aplikasi mobile/frontend lain (lihat bagian REST API v1).
+- Dokumentasi lengkap: [`BOOKMARK.md`](./BOOKMARK.md).
+
+---
+
+## Fitur World Clock
+
+Menu **Modules -> Internet -> World Clock** menampilkan waktu real-time berbagai timezone dan konversi waktu Jakarta ke timezone lain.
+
+- Komponen `App\Livewire\Internet\WorldClock` dengan 25 kota dan 5 region, diurutkan berdasarkan offset GMT.
+- Menampilkan waktu server (timezone PHP aktif) dan waktu Jakarta (`Asia/Jakarta`).
+- Update tiap detik di sisi browser memakai `Intl` API bawaan browser — **tanpa dependency eksternal** dan tanpa request ke server.
+- Termasuk form konversi waktu dari Jakarta ke timezone tujuan.
 
 ---
 
@@ -931,6 +1051,18 @@ Menu **Modules -> Apify Scraper -> GMaps 1.0** menyediakan workbench untuk menja
 
 ---
 
+## Fitur Info System
+
+Menu **Operations -> Info System** menampilkan kondisi server secara read-only.
+
+- Komponen `App\Livewire\Operations\InfoSystem` + probe `App\Support\SystemInfo`.
+- Tab: **Ringkasan**, **Sistem Operasi**, **PHP**, **Modul PHP**, **Composer**, **Runtime & Infra**.
+- Data yang disajikan: hostname, OS + arsitektur, PHP + SAPI, modul PHP aktif/tersedia, memori, disk, uptime + CPU, paket Composer, database (versi, jumlah tabel, ukuran, migration pending), dan antrian (failed/pending jobs).
+- Hanya tab aktif yang dirender; tombol **Refresh** membersihkan cache probe, tersedia toggle **Auto refresh 30 detik** (`wire:poll.30s`).
+- Referensi implementasi mandiri (portable ke project Filament lain): [`INFO_SYSTEM_PAGE.md`](./INFO_SYSTEM_PAGE.md).
+
+---
+
 ## Fitur Backup Data ApiKey
 
 Menu **Operations -> Backup Data ApiKey** menyediakan pengelolaan backup untuk data API key yang tersimpan di database.
@@ -963,6 +1095,52 @@ Menu **Operations -> Settings -> LLM Models** menyediakan pengelolaan daftar mod
 - Provider yang didukung: `openai`, `gemini`, `anthropic`, `perplexity`, `openrouter`.
 - Hanya model dengan `is_active=true` yang muncul di pilihan model pada UI ChatBot.
 - Mendukung toggle aktif/nonaktif dan pengaturan urutan tampil.
+
+---
+
+## REST API v1
+
+REST API untuk konsumsi aplikasi lain (mobile/frontend), prefix `/api/v1`, autentikasi **Laravel Sanctum Personal Access Token**.
+
+- Route terdaftar di `routes/api.php`; controller di `app/Http/Controllers/Api/V1/`.
+- Autentikasi (`AuthController`):
+  - `POST /api/v1/auth/login` — kirim `email`, `password`, opsional `device_name`; mengembalikan plain-text token.
+  - `POST /api/v1/auth/logout` — hapus token yang sedang dipakai.
+  - `POST /api/v1/auth/logout-all` — hapus semua token milik user.
+  - `GET /api/v1/auth/me` — info user yang sedang login.
+  - `GET /api/v1/auth/tokens` — daftar token aktif.
+  - `DELETE /api/v1/auth/tokens/{tokenId}` — revoke token tertentu.
+- Bookmark (`BookmarkController`):
+  - `POST /api/v1/bookmarks/preview` — ambil metadata tautan tanpa menyimpan.
+  - `GET|POST /api/v1/bookmarks`, `GET|PUT|PATCH|DELETE /api/v1/bookmarks/{bookmark}` — list (pagination + filter), simpan, detail, ubah, hapus.
+  - `GET|POST /api/v1/bookmark-categories`, `PUT|PATCH|DELETE /api/v1/bookmark-categories/{category}` — kelola kategori.
+- Semua endpoint (kecuali login) berada di grup middleware `auth:sanctum`.
+- Masa berlaku token diatur `SANCTUM_TOKEN_EXPIRATION` (menit), default 7 hari (`10080`).
+- Dokumentasi lengkap autentikasi API: [`API-AUTH.md`](./API-AUTH.md) dan [`API-BOOKMARK.md`](./API-BOOKMARK.md).
+
+---
+
+## Dokumentasi API (`/docs/api`)
+
+- UI dokumentasi API memakai `dedoc/scramble` (`route scramble.docs.ui`, menu **Operations -> API Docs**).
+- Dilindungi **HTTP Basic Authentication**:
+  - Kredensial dari env `DOCS_BASIC_AUTH_USERNAME` dan `DOCS_BASIC_AUTH_PASSWORD` (`config('docs.basic_auth')`).
+  - Middleware `App\Http\Middleware\DocsBasicAuth` + Gate `viewApiDocs`.
+  - Kalau kredensial kosong, dokumentasi API tidak bisa diakses.
+- Catatan implementasi: [`docs/api-docs-authentication.md`](./docs/api-docs-authentication.md).
+
+---
+
+## Anti Brute Force Login (LoginThrottle)
+
+- Service `App\Services\Auth\LoginThrottle` dipakai bersama oleh login web (`/login`, `LoginForm`) dan login API (`/api/v1/auth/login`).
+- Tiga kunci pembatas dihitung sekaligus supaya tidak bisa dilewati dengan memalsukan `X-Forwarded-For`:
+  - `email + IP` (default 5 percobaan),
+  - `email` saja (default 10),
+  - `IP` saja (default 30).
+- Jendela waktu (`decay_seconds`) default 60 detik; kunci di-hash agar email/IP mentah tidak tersimpan di cache.
+- Nilai bisa diubah lewat env `LOGIN_THROTTLE_EMAIL_IP`, `LOGIN_THROTTLE_EMAIL`, `LOGIN_THROTTLE_IP`, `LOGIN_THROTTLE_DECAY_SECONDS` (lihat `config/tools.php` -> `login_throttle`).
+- Login berhasil akan membersihkan hitungan; login gagal melempar `ValidationException` + event `Lockout`.
 
 ---
 
@@ -1002,6 +1180,36 @@ Daftar model LLM per provider yang dikelola lewat `LlmModelManager`.
 
 ### `chat_sessions` & `chat_messages` *(aktif)*
 Menyimpan percakapan ChatBot per user, beserta `chat_attachments` dan `chat_citations`.
+
+### `bookmarks` & `bookmark_categories` *(aktif)*
+Koleksi tautan (link preview) per user beserta kategorinya.
+
+| Kolom (`bookmarks`) | Tipe | Keterangan |
+|---|---|---|
+| id | bigint | Primary key |
+| user_id | foreignId | Pemilik bookmark |
+| category_id | foreignId nullable | Kategori bookmark (null on delete) |
+| url | string(2048) | URL yang disimpan |
+| title | string(500) | Judul hasil link preview |
+| description | text | Deskripsi hasil link preview |
+| image_url / image_path | string | Gambar Open Graph (URL / path lokal) |
+| favicon_url | string(2048) | Favicon situs |
+| domain | string(255) | Domain dari URL |
+| metadata | JSON | Metadata tambahan hasil preview |
+| is_active | boolean | Status aktif |
+| visited_count / last_visited_at | int / timestamp | Statistik kunjungan |
+| timestamps, softDeletes | | Waktu dibuat/ubah + soft delete |
+
+| Kolom (`bookmark_categories`) | Tipe | Keterangan |
+|---|---|---|
+| id | bigint | Primary key |
+| user_id | foreignId | Pemilik kategori |
+| name / slug | string(100) | Nama & slug (unik per user) |
+| color | string(20) | Warna badge |
+| sort_order | integer | Urutan tampil |
+
+### `personal_access_tokens` *(aktif)*
+Tabel bawaan Laravel Sanctum untuk token REST API `v1` (nama token, abilities, `expires_at`, `last_used_at`).
 
 ### `api_modules` *(planned)*
 Definisi modul API yang bisa diatur via admin.
@@ -1090,6 +1298,9 @@ APP_URL=http://localhost
 DB_CONNECTION=sqlite
 # atau sesuaikan untuk MySQL/PostgreSQL
 
+# Base URL provider Ferdev (dipakai service dengan key downloader_provider)
+TOOLS_PROVIDER_BASE_URL=https://api.ferdev.me
+
 # API Key untuk layanan eksternal dikelola lewat UI (Settings -> API Keys),
 # BUKAN via .env. Pengecualian hanya untuk ChatBot AI provider keys di bawah.
 
@@ -1102,6 +1313,23 @@ OPENROUTER_API_KEY=
 
 # Freepik integration gate (default false)
 FREEPIK_ENABLED=false
+
+# HTTP Basic Auth untuk dokumentasi API (/docs/api)
+DOCS_BASIC_AUTH_USERNAME=
+DOCS_BASIC_AUTH_PASSWORD=
+
+# Halaman unduh publik (/unduh) — aktif hanya kalau password diisi
+PUBLIC_DOWNLOADER_PASSWORD=
+PUBLIC_DOWNLOADER_REMEMBER_DAYS=30
+
+# Proteksi brute force login (/login dan /api/v1/auth/login)
+LOGIN_THROTTLE_EMAIL_IP=5
+LOGIN_THROTTLE_EMAIL=10
+LOGIN_THROTTLE_IP=30
+LOGIN_THROTTLE_DECAY_SECONDS=60
+
+# Masa berlaku token API Sanctum (menit), default 7 hari
+SANCTUM_TOKEN_EXPIRATION=10080
 ```
 
 ---
@@ -1142,7 +1370,7 @@ php artisan test --compact tests/Feature/Search/TokopediaSearchTest.php
 php artisan test --compact --filter=test_can_search
 ```
 
-Tests memakai PHPUnit (bukan Pest) dengan in-memory SQLite, array cache, dan sync queue. Test fitur berada di `tests/Feature/<Domain>/` mengikuti struktur Livewire component.
+Tests memakai PHPUnit (bukan Pest) dengan in-memory SQLite, array cache, dan sync queue. Test fitur berada di `tests/Feature/<Domain>/` mengikuti struktur Livewire component, sedangkan test unit murni (mis. `DownloaderProviderDetectorTest`) berada di `tests/Unit/`.
 
 ---
 
@@ -1191,6 +1419,11 @@ Tests memakai PHPUnit (bukan Pest) dengan in-memory SQLite, array cache, dan syn
 - [x] Modul Image AI: Improve Prompt (peningkatan kualitas prompt + task polling)
 - [x] Modul Video AI: Generation Video (Freepik Kling v3 text-to-video + task polling + history)
 - [x] Modul Workspace: ChatBot (multi-provider AI chat dengan conversation persistence, file upload, web search)
+- [x] Modul Internet: Bookmark (link preview otomatis + kategori + soft delete + REST API `v1`)
+- [x] Modul Internet: World Clock (25 kota, waktu server/Jakarta, time converter)
+- [x] Modul Image AI: Generate Image Z (Z-Image API kie.ai + polling task)
+- [x] Halaman unduh publik `/unduh` (password gate, deteksi provider otomatis, PWA manifest + service worker + ikon)
+- [x] REST API `v1` dengan Laravel Sanctum (`/api/v1/auth/*`, `/api/v1/bookmarks`)
 
 ### Phase 3 - Custom Script Module
 - [ ] Registry custom script
@@ -1201,6 +1434,10 @@ Tests memakai PHPUnit (bukan Pest) dengan in-memory SQLite, array cache, dan syn
 - [x] Settings management (API key terpusat, timeout, queue mode, LLM model manager)
 - [x] Backup dan restore API key dari file backup
 - [x] AI ChatBot dengan multi-provider (OpenAI, Gemini, Anthropic, Perplexity, OpenRouter)
+- [x] Info System (Operations -> Info System: ringkasan server, PHP, Composer, database, antrian)
+- [x] Proteksi brute force login web + API (`LoginThrottle`, tiga kunci: email+IP, email, IP)
+- [x] HTTP Basic Auth untuk dokumentasi API (`/docs/api`)
+- [x] REST API `v1` bertoken Sanctum dengan masa berlaku token (`SANCTUM_TOKEN_EXPIRATION`)
 - [ ] Role & Permission (spatie/laravel-permission)
 - [ ] Audit log (spatie/laravel-activitylog)
 - [ ] Execution History (logging eksekusi API/script)
@@ -1218,8 +1455,9 @@ Tests memakai PHPUnit (bukan Pest) dengan in-memory SQLite, array cache, dan syn
 - **Custom Script Executor**: Hindari menjalankan shell command bebas dari input user. Prioritaskan `Artisan command` atau `PHP class handler`. Jika shell command diperlukan, gunakan **whitelist** command yang diizinkan.
 - **API Key**: Semua input `value` dari halaman manajemen API Keys akan dienkripsi dari bawaan sistem sebelum masuk ke database (`Crypt::encryptString`) untuk faktor keamanan.
 - **API Key Internet / Exchange Rate, Holiday & Wilayah**: Modul Kurs Mata Uang, Holiday, dan Wilayah API mengambil key dari `api_keys` dengan identifier `apicoid_provider` dan mengirimkannya melalui header `x-api-co-id`.
-- **API Key Ferdev Provider**: Modul Downloader (Instagram, TikTok, Facebook, YouTube Shorts), Search -> Tokopedia, Search -> Unsplash, Search -> Google Image, Search -> TikTok Video, Search -> Quotes Anime, Search -> Youtube, Tools -> Cek Resi, dan Internet -> Whois mengambil key dari `api_keys` dengan identifier `downloader_provider` dan mengirimkannya sebagai parameter query `apikey`.
-- **API Key Freepik / Magnific Provider**: Dipakai hanya jika `FREEPIK_ENABLED=true`. Saat aktif, modul Search -> Freepik Image, Image AI -> Generation Image, Image AI -> Image2Prompt, Image AI -> Improve Prompt, dan Video AI -> Generation Video mengambil key dari `api_keys` dengan identifier `freepik_provider`.
+- **API Key Ferdev Provider**: Modul Downloader (Instagram, TikTok, Facebook, YouTube Shorts, YouTube MP4), halaman publik `/unduh`, Search -> Tokopedia, Search -> Unsplash, Search -> Google Image, Search -> TikTok Video, Search -> Quotes Anime, Search -> Youtube, Tools -> Cek Resi, Internet -> Whois, dan Image AI -> Image2Prompt mengambil key dari `api_keys` dengan identifier `downloader_provider` dan mengirimkannya sebagai parameter query `apikey`. Base URL-nya diambil dari `FerdevProvider::baseUrl()` (env `TOOLS_PROVIDER_BASE_URL`, default `https://api.ferdev.me`).
+- **API Key Freepik / Magnific Provider**: Dipakai hanya jika `FREEPIK_ENABLED=true`. Saat aktif, modul Search -> Freepik Image, Image AI -> Generation Image, Image AI -> Improve Prompt, dan Video AI -> Generation Video mengambil key dari `api_keys` dengan identifier `freepik_provider`.
+- **API Key Kie.ai**: Modul Image AI -> Generate Image Z mengambil key dari `api_keys` dengan identifier `kieai_provider` untuk request ke `https://api.kie.ai` (model `z-image`).
 - **API Key YouTube Data API**: Modul Search -> Youtube Finder dan Search -> Youtube Channel mengambil key dari `api_keys` dengan identifier `youtubeapi_provider` untuk request ke YouTube Data API v3.
 - **API Key Apify**: Modul Apify Scraper -> GMaps 1.0 mengambil key dari `api_keys` dengan identifier `apify_provider` untuk request ke Apify actor API.
 - **API Key Gold / GoldAPI**: Modul Internet -> Gold Price mengambil key dari `api_keys` dengan identifier `goldapi_provider` dan mengirimkannya melalui header `x-access-token` ke `https://www.goldapi.io`. Konversi USD ke IDR memakai `CurrencyExchangeRateService` dengan identifier `apicoid_provider`.
@@ -1228,6 +1466,10 @@ Tests memakai PHPUnit (bukan Pest) dengan in-memory SQLite, array cache, dan syn
 - **Attachment ChatBot**: File attachment dari ChatBot disimpan di disk `local` pada direktori `chatbot-attachments`. Akses file dibatasi per sesi chat milik masing-masing user.
 - **Backup API Key**: File backup API key berisi secret asli agar dapat direstore. Simpan file backup di lokasi aman dan jangan commit file dari `storage/app/private/api-key-backups`.
 - **Permission**: Batasi akses menu tertentu menggunakan role-based access control.
+- **Login Throttle**: Percobaan login (web `/login` dan API `/api/v1/auth/login`) dibatasi lewat `LoginThrottle` dengan tiga kunci (`email+IP`, `email`, `IP`) agar tidak bisa dilewati dengan memalsukan `X-Forwarded-For`. Kunci disimpan dalam bentuk hash.
+- **Dokumentasi API**: `/docs/api` dilindungi HTTP Basic Auth (`DOCS_BASIC_AUTH_USERNAME`/`DOCS_BASIC_AUTH_PASSWORD`); tanpa kredensial, dokumentasi tidak bisa diakses.
+- **Halaman Unduh Publik (`/unduh`)**: Dilindungi satu password (`PUBLIC_DOWNLOADER_PASSWORD`) + cookie perangkat `downloader_unlock` (HMAC dari `APP_KEY`), submit password dibatasi 5 percobaan/menit per IP, dan eksekusi unduhan dibatasi 20 request/menit per IP. Route otomatis 404 kalau password belum diisi.
+- **Token API**: Token Sanctum punya masa berlaku (`SANCTUM_TOKEN_EXPIRATION`, default 7 hari); `device_name` dipotong maksimal 255 karakter dan user bisa logout/logout-all/revoke token tertentu.
 
 ---
 
