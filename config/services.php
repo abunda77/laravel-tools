@@ -36,6 +36,10 @@ return [
         'enabled' => env('FREEPIK_ENABLED', false),
     ],
 
+    'ferdev' => [
+        'base_url' => env('TOOLS_PROVIDER_BASE_URL', 'https://api.ferdev.me'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

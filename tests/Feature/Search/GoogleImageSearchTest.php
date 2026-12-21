@@ -38,7 +38,7 @@ class GoogleImageSearchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/search/gimage*' => Http::response([
+            'https://api.ferdev.me/search/gimage*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -71,7 +71,7 @@ class GoogleImageSearchTest extends TestCase
 
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-            return str_starts_with($url, 'https://api.ferdev.my.id/search/gimage')
+            return str_starts_with($url, 'https://api.ferdev.me/search/gimage')
                 && ($query['query'] ?? null) === 'burung perkutut'
                 && ($query['apikey'] ?? null) === 'saved-downloader-key';
         });

@@ -3,6 +3,7 @@
 namespace App\Services\ImageAi;
 
 use App\Models\ApiKey;
+use App\Support\Providers\FerdevProvider;
 use App\Support\Settings\SystemSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -18,8 +19,6 @@ class Image2PromptService
     public const API_KEY_NAME = 'downloader_provider';
 
     private const ENDPOINT = '/tools/img2prompt';
-
-    private const BASE_URL = 'https://api.ferdev.my.id';
 
     private const MIN_TIMEOUT_SECONDS = 5;
 
@@ -60,7 +59,7 @@ class Image2PromptService
     private function request(): PendingRequest
     {
         return $this->http
-            ->baseUrl(self::BASE_URL)
+            ->baseUrl(FerdevProvider::baseUrl())
             ->acceptJson()
             ->timeout($this->timeoutSeconds())
             ->retry($this->retryTimes(), $this->retrySleepMilliseconds());

@@ -41,7 +41,7 @@ class ImageToPromptTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/tools/img2prompt*' => Http::response([
+            'https://api.ferdev.me/tools/img2prompt*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -61,7 +61,7 @@ class ImageToPromptTest extends TestCase
             ->assertSee('Copy');
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://api.ferdev.my.id/tools/img2prompt?link=https%3A%2F%2Fexample.com%2Fsample-image.jpg&apikey=saved-downloader-key';
+            return $request->url() === 'https://api.ferdev.me/tools/img2prompt?link=https%3A%2F%2Fexample.com%2Fsample-image.jpg&apikey=saved-downloader-key';
         });
     }
 
@@ -85,7 +85,7 @@ class ImageToPromptTest extends TestCase
                     'mime' => 'image/png',
                 ],
             ], 200),
-            'https://api.ferdev.my.id/tools/img2prompt*' => Http::response([
+            'https://api.ferdev.me/tools/img2prompt*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -108,7 +108,7 @@ class ImageToPromptTest extends TestCase
         });
 
         Http::assertSent(function ($request) use ($uploadedUrl) {
-            return str_starts_with($request->url(), 'https://api.ferdev.my.id/tools/img2prompt')
+            return str_starts_with($request->url(), 'https://api.ferdev.me/tools/img2prompt')
                 && str_contains($request->url(), urlencode($uploadedUrl));
         });
     }
@@ -152,7 +152,7 @@ class ImageToPromptTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/tools/img2prompt*' => Http::response([
+            'https://api.ferdev.me/tools/img2prompt*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',

@@ -38,7 +38,7 @@ class WhoisTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/internet/whois*' => Http::response([
+            'https://api.ferdev.me/internet/whois*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -64,7 +64,7 @@ class WhoisTest extends TestCase
             ->assertSee('DYNADOT LLC');
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://api.ferdev.my.id/internet/whois?domain=produkmastah.com&apikey=saved-downloader-key';
+            return $request->url() === 'https://api.ferdev.me/internet/whois?domain=produkmastah.com&apikey=saved-downloader-key';
         });
     }
 

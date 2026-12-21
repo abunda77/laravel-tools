@@ -38,7 +38,7 @@ class AnimeQuoteSearchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/random/animequote*' => Http::response([
+            'https://api.ferdev.me/random/animequote*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -72,7 +72,7 @@ class AnimeQuoteSearchTest extends TestCase
 
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-            return str_starts_with($url, 'https://api.ferdev.my.id/random/animequote')
+            return str_starts_with($url, 'https://api.ferdev.me/random/animequote')
                 && ($query['apikey'] ?? null) === 'saved-downloader-key';
         });
     }

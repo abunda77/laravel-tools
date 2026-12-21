@@ -38,7 +38,7 @@ class CekResiTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/tools/cekresi*' => Http::response([
+            'https://api.ferdev.me/tools/cekresi*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -82,7 +82,7 @@ class CekResiTest extends TestCase
             ->assertSee('Pesanan dalam proses pengantaran.');
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://api.ferdev.my.id/tools/cekresi?resi=SPXID054330680586&ekspedisi=shopee-express&apikey=saved-downloader-key';
+            return $request->url() === 'https://api.ferdev.me/tools/cekresi?resi=SPXID054330680586&ekspedisi=shopee-express&apikey=saved-downloader-key';
         });
     }
 

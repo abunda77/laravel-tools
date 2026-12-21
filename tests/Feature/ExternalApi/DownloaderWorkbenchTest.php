@@ -31,7 +31,7 @@ class DownloaderWorkbenchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/downloader/tiktok*' => Http::response([
+            'https://api.ferdev.me/downloader/tiktok*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -60,7 +60,7 @@ class DownloaderWorkbenchTest extends TestCase
             ->assertSet('result.authorName', 'ANATOLY');
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://api.ferdev.my.id/downloader/tiktok?link=https%3A%2F%2Fwww.tiktok.com%2F%40anatoly_pranks%2Fvideo%2F1234567890&apikey=saved-api-key';
+            return $request->url() === 'https://api.ferdev.me/downloader/tiktok?link=https%3A%2F%2Fwww.tiktok.com%2F%40anatoly_pranks%2Fvideo%2F1234567890&apikey=saved-api-key';
         });
     }
 
@@ -82,7 +82,7 @@ class DownloaderWorkbenchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/downloader/instagram*' => Http::response([
+            'https://api.ferdev.me/downloader/instagram*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -118,7 +118,7 @@ class DownloaderWorkbenchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/downloader/facebook*' => Http::response([
+            'https://api.ferdev.me/downloader/facebook*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -152,7 +152,7 @@ class DownloaderWorkbenchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/downloader/ytshorts*' => Http::response([
+            'https://api.ferdev.me/downloader/ytshorts*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -177,7 +177,7 @@ class DownloaderWorkbenchTest extends TestCase
             ->assertSet('result.downloadOptions.0.url', 'https://ydl.ymcdn.org/api/v1/download/0460a7f9483628878cbac0b68e820251/aVCpCbEQVDk');
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://api.ferdev.my.id/downloader/ytshorts?link=https%3A%2F%2Fwww.youtube.com%2Fshorts%2FaVCpCbEQVDk&apikey=saved-api-key';
+            return $request->url() === 'https://api.ferdev.me/downloader/ytshorts?link=https%3A%2F%2Fwww.youtube.com%2Fshorts%2FaVCpCbEQVDk&apikey=saved-api-key';
         });
     }
 
@@ -197,7 +197,7 @@ class DownloaderWorkbenchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/downloader/ytmp4*' => Http::response([
+            'https://api.ferdev.me/downloader/ytmp4*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -225,7 +225,7 @@ class DownloaderWorkbenchTest extends TestCase
             ->assertSet('result.downloadOptions.0.url', 'https://redirector.googlevideo.com/videoplayback?expire=1784529659&ei=m25datm6DuGwp-');
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://api.ferdev.my.id/downloader/ytmp4?link=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DXqZsoesa55w&apikey=saved-api-key';
+            return $request->url() === 'https://api.ferdev.me/downloader/ytmp4?link=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DXqZsoesa55w&apikey=saved-api-key';
         });
     }
 

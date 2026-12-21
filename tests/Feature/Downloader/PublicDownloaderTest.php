@@ -183,7 +183,7 @@ class PublicDownloaderTest extends TestCase
     private function fakeProviderResponse(string $provider, array $data): void
     {
         Http::fake([
-            'https://api.ferdev.my.id/downloader/'.$provider.'*' => Http::response([
+            'https://api.ferdev.me/downloader/'.$provider.'*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',

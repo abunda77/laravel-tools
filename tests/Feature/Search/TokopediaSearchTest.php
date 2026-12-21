@@ -38,7 +38,7 @@ class TokopediaSearchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/search/tokopedia*' => Http::response([
+            'https://api.ferdev.me/search/tokopedia*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -80,7 +80,7 @@ class TokopediaSearchTest extends TestCase
 
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-            return str_starts_with($url, 'https://api.ferdev.my.id/search/tokopedia')
+            return str_starts_with($url, 'https://api.ferdev.me/search/tokopedia')
                 && ($query['query'] ?? null) === 'itel city 100'
                 && ($query['apikey'] ?? null) === 'saved-downloader-key';
         });

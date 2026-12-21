@@ -38,7 +38,7 @@ class YoutubeSearchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/search/youtube*' => Http::response([
+            'https://api.ferdev.me/search/youtube*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -86,7 +86,7 @@ class YoutubeSearchTest extends TestCase
 
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-            return str_starts_with($url, 'https://api.ferdev.my.id/search/youtube')
+            return str_starts_with($url, 'https://api.ferdev.me/search/youtube')
                 && ($query['query'] ?? null) === 'cara mengecat dinding'
                 && ($query['apikey'] ?? null) === 'saved-downloader-key';
         });

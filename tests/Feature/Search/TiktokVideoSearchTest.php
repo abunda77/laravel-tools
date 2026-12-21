@@ -38,7 +38,7 @@ class TiktokVideoSearchTest extends TestCase
         $this->createDownloaderApiKey();
 
         Http::fake([
-            'https://api.ferdev.my.id/search/tiktok*' => Http::response([
+            'https://api.ferdev.me/search/tiktok*' => Http::response([
                 'success' => true,
                 'status' => 200,
                 'author' => 'Feri',
@@ -69,7 +69,7 @@ class TiktokVideoSearchTest extends TestCase
 
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-            return str_starts_with($url, 'https://api.ferdev.my.id/search/tiktok')
+            return str_starts_with($url, 'https://api.ferdev.me/search/tiktok')
                 && ($query['query'] ?? null) === 'pargoy'
                 && ($query['apikey'] ?? null) === 'saved-downloader-key';
         });

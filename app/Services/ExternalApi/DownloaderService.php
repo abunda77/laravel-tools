@@ -3,6 +3,7 @@
 namespace App\Services\ExternalApi;
 
 use App\Models\ApiKey;
+use App\Support\Providers\FerdevProvider;
 use App\Support\Settings\SystemSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -25,8 +26,6 @@ class DownloaderService
      * API key is stored separately in the api_keys table (name: 'downloader_provider').
      */
     public const API_KEY_NAME = 'downloader_provider';
-
-    private const BASE_URL = 'https://api.ferdev.my.id';
 
     /**
      * @var array<string, array<string, string>>
@@ -84,7 +83,7 @@ class DownloaderService
         }
 
         // --- Base URL: defined as class constant ---
-        $baseUrl = self::BASE_URL;
+        $baseUrl = FerdevProvider::baseUrl();
 
         // --- Guard: API key (from api_keys table, name='downloader_provider') ---
         $apiKey = $apiKeyOverride ?: ApiKey::valueByName(self::API_KEY_NAME);

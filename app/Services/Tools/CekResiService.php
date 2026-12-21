@@ -3,6 +3,7 @@
 namespace App\Services\Tools;
 
 use App\Models\ApiKey;
+use App\Support\Providers\FerdevProvider;
 use App\Support\Settings\SystemSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -18,8 +19,6 @@ class CekResiService
     public const API_KEY_NAME = 'downloader_provider';
 
     public const ENDPOINT = '/tools/cekresi';
-
-    private const BASE_URL = 'https://api.ferdev.my.id';
 
     private const MIN_TIMEOUT_SECONDS = 5;
 
@@ -62,7 +61,7 @@ class CekResiService
     private function request(): PendingRequest
     {
         return $this->http
-            ->baseUrl(self::BASE_URL)
+            ->baseUrl(FerdevProvider::baseUrl())
             ->acceptJson()
             ->timeout($this->timeoutSeconds())
             ->retry($this->retryTimes(), $this->retrySleepMilliseconds());
