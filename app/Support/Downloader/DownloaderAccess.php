@@ -33,7 +33,9 @@ class DownloaderAccess
 
     public function isUnlocked(Request $request): bool
     {
-        if ($request->session()->get(self::SESSION_KEY) === true) {
+        $session = $request->hasSession() ? $request->session() : session();
+
+        if ($session->get(self::SESSION_KEY) === true) {
             return true;
         }
 
@@ -43,7 +45,7 @@ class DownloaderAccess
             return false;
         }
 
-        $request->session()->put(self::SESSION_KEY, true);
+        $session->put(self::SESSION_KEY, true);
 
         return true;
     }
