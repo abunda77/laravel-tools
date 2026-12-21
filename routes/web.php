@@ -2,6 +2,7 @@
 
 use App\Services\QrCodeTemporaryFileService;
 use App\Support\Downloader\DownloaderAccess;
+use App\Support\Downloader\DownloaderManifest;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,17 @@ use Livewire\Volt\Volt;
 Route::view('/', 'home.index');
 
 // Halaman unduh publik (/unduh) — dilindungi satu password sederhana, di luar login admin.
+Route::get('unduh/manifest.webmanifest', fn () => response()
+    ->json(DownloaderManifest::toArray(), 200, ['Content-Type' => 'application/manifest+json']))
+    ->name('downloader.manifest');
+
+Route::get('unduh/service-worker.js', fn () => response()
+    ->view('downloader.service-worker')
+    ->header('Content-Type', 'text/javascript; charset=utf-8')
+    ->header('Service-Worker-Allowed', '/unduh')
+    ->header('Cache-Control', 'no-cache, no-store, must-revalidate'))
+    ->name('downloader.service-worker');
+
 Route::get('unduh/kunci', function (Request $request, DownloaderAccess $access): ViewContract|RedirectResponse {
     abort_unless($access->passwordConfigured(), 404);
 
